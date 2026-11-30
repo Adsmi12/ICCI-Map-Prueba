@@ -1,28 +1,63 @@
 # Mapa Web Inteligente del Campus UTA
 
-Sistema de navegación peatonal para el campus de la Universidad de Tarapacá.
-Ingeniería de Software 2 · Aplicación Práctica Final 2026.
+Sistema de navegación peatonal inteligente para el campus de la Universidad de Tarapacá.
+Ingeniería de Software 2 · Aplicación Práctica Final 2026 · Departamento de Ingeniería en Computación e Informática.
+
+## Stack
+
+- Laravel (PHP) con Blade
+- MySQL (XAMPP)
+- Leaflet.js
 
 ## Requisitos
-PHP 8.2+, Composer, Node.js LTS, Python 3.11+, MySQL (XAMPP).
+
+- PHP 8.2 o superior
+- Composer
+- Node.js LTS
+- MySQL (XAMPP)
 
 ## Puesta en marcha
-1. `cd web && composer install`
-2. `copy .env.example .env` y ajustar las credenciales de MySQL
-3. `php artisan key:generate`
-4. Crear las bases `campus_uta` y `campus_uta_test` (utf8mb4_unicode_ci)
-5. `php artisan migrate --seed`
-6. `php artisan storage:link`
-7. `php artisan serve`
 
-## Estructura
-- `web/`: Laravel (backend, panel admin, mapa)
-- `nlu-service/`: microservicio de PLN (FastAPI)
-- `e2e/`: pruebas Playwright
-- `docs/`: documentación
-- `scripts/`: utilidades de arranque
+1. Clonar el repositorio:
+   ```
+   git clone https://github.com/Adsmi12/Proyecto-ICCI-Map.git
+   cd Proyecto-ICCI-Map
+   ```
+2. Instalar dependencias:
+   ```
+   composer install
+   npm install
+   ```
+3. Configurar el entorno:
+   ```
+   copy .env.example .env
+   php artisan key:generate
+   ```
+4. Crear en phpMyAdmin la base `campus_uta` (cotejamiento `utf8mb4_unicode_ci`) y ajustar en `.env`:
+   ```
+   DB_CONNECTION=mysql
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_DATABASE=campus_uta
+   DB_USERNAME=root
+   DB_PASSWORD=
+   ```
+5. Migrar y levantar:
+   ```
+   php artisan migrate
+   php artisan storage:link
+   npm run dev
+   php artisan serve
+   ```
+
+La aplicación queda en `http://127.0.0.1:8000`.
 
 ## Flujo de trabajo
-Ramas: `main` ← `develop` ← `feature/<hu>-descripcion`.
-Commits semánticos: `feat:`, `fix:`, `test:`, `docs:`, `chore:`.
-Todo PR lo revisa una persona de otra área.
+
+- Ramas: `main` (estable) ← `develop` ← `feature/<descripcion>`.
+- Commits semánticos: `feat:`, `fix:`, `test:`, `docs:`, `chore:`.
+- Todo cambio entra por Pull Request revisado por otro integrante.
+
+## Equipo
+
+Ingeniería de Software 2, Universidad de Tarapacá, 2026.
