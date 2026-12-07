@@ -1,0 +1,14 @@
+desde,hasta,tipo,accesible
+N01,N02,vereda,1
+N02,N03,vereda,1
+N03,N04,vereda,1
+N02,N05,vereda,1
+N05,N06,vereda,1
+N06,N04,vereda,1
+N02,N07,vereda,1
+N07,N08,vereda,1
+N08,N09,escalera,0
+N09,N10,vereda,1
+N07,N11,vereda,1
+N11,N12,rampa,1
+N12,N10,vereda,1

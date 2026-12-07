@@ -1,0 +1,187 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "N01",
+        "name": "Entrada del campus",
+        "reference": true
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.299,
+          -18.4894
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "N02",
+        "name": "Cruce central",
+        "reference": false
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.2988,
+          -18.4894
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "N03",
+        "name": "Vereda norte",
+        "reference": false
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.2988,
+          -18.48925
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "N04",
+        "name": "Puerta principal DICI",
+        "reference": true,
+        "entrance_of": "DICI"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.2986,
+          -18.48925
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "N05",
+        "name": "Vereda sur 1",
+        "reference": false
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.2988,
+          -18.48955
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "N06",
+        "name": "Vereda sur 2",
+        "reference": false
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.2986,
+          -18.48955
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "N07",
+        "name": "Plaza central",
+        "reference": false
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.2985,
+          -18.4894
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "N08",
+        "name": "Base de la escalera",
+        "reference": false
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.29835,
+          -18.4894
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "N09",
+        "name": "Cima de la escalera",
+        "reference": false
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.2983,
+          -18.4894
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "N10",
+        "name": "Puerta Biblioteca",
+        "reference": true,
+        "entrance_of": "BIB"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.2982,
+          -18.4894
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "N11",
+        "name": "Inicio de la rampa",
+        "reference": false
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.29845,
+          -18.4896
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "N12",
+        "name": "Fin de la rampa",
+        "reference": false
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -70.29825,
+          -18.4896
+        ]
+      }
+    }
+  ]
+}
