@@ -9,7 +9,6 @@ use App\Models\Schedule;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class AsistenteCampusService
@@ -37,7 +36,6 @@ class AsistenteCampusService
                 $modoBasico = true;
             }
         } catch (\Throwable $e) {
-            // Si tarda > 3s o falla la conexión, cae a modo básico por palabras clave
             $modoBasico = true;
         }
 
@@ -55,13 +53,11 @@ class AsistenteCampusService
         return $respuesta;
     }
 
-    /**
-     * Modo básico por palabras clave (normaliza tildes y mayúsculas)
-     */
     private function clasificarPorPalabrasClave(string $texto): array
     {
         $limpio = Str::lower(Str::ascii(trim($texto)));
 
+        // No incluimos "sala", "lab", "edificio", "biblioteca" ni "jefatura" aquí para permitir búsquedas ambiguas
         $stopwords = [
             'donde', 'esta', 'estan', 'queda', 'quedan', 'ubicacion', 'de', 'la', 'el', 'los', 'las',
             'un', 'una', 'a', 'que', 'hora', 'atiende', 'atienden', 'abre', 'abren', 'cierra', 'cierran',
@@ -81,7 +77,7 @@ class AsistenteCampusService
             $intencion = 'disponibilidad';
         } elseif (Str::contains($limpio, ['hora', 'horario', 'atiende', 'abre', 'cierra', 'abierto'])) {
             $intencion = 'horario';
-        } elseif (Str::contains($limpio, ['donde', 'queda', 'ubicacion', 'piso', 'edificio', 'sala', 'lab', 'jefatura', 'biblioteca'])) {
+        } elseif (Str::contains($limpio, ['donde', 'queda', 'ubicacion', 'piso', 'edificio', 'sala', 'lab', 'jefatura', 'biblioteca', 'aulario'])) {
             $intencion = 'ubicacion';
         } else {
             $intencion = 'fuera_de_contexto';
@@ -106,13 +102,13 @@ class AsistenteCampusService
             ];
         }
 
-        // Historia 19: Consulta directa en BD para reconocer cambios sin reiniciar servicios
+        // Historia 19: Consulta directa a BD sin caché estática
         $coincidencias = $this->buscarLugares($termino);
 
         if ($coincidencias->isEmpty()) {
             return [
                 'tipo' => 'texto',
-                'mensaje' => 'Solo puedo ayudarte con el campus.',
+                'mensaje' => 'No encontré ningún lugar llamado "' . e($termino) . '" en el campus.',
             ];
         }
 
@@ -178,6 +174,8 @@ class AsistenteCampusService
                 'edificio_id' => $lugar['edificio_id'],
                 'piso_id' => $lugar['piso_id'],
                 'nodo_id' => $lugar['nodo_id'],
+                'lat' => $lugar['lat'],
+                'lng' => $lugar['lng'],
             ],
             'lugar' => $lugar,
         ];
@@ -186,76 +184,72 @@ class AsistenteCampusService
     private function buscarLugares(string $termino): Collection
     {
         $resultados = collect();
+        $aguja = Str::lower(Str::ascii($termino));
 
-        // 1. Buscar en Rooms (salas, laboratorios, oficinas como Jefatura)
-        $colNombreRoom = $this->columnaNombre('rooms');
-        $rooms = Room::where($colNombreRoom, 'LIKE', "%{$termino}%")->get();
+        // 1. Buscar en Rooms (salas, laboratorios, oficinas)
+        foreach (Room::all() as $room) {
+            $textoComparar = Str::lower(Str::ascii(trim(
+                "{$room->name} {$room->textual_location} {$room->search_text}"
+            )));
 
-        foreach ($rooms as $room) {
-            $floor = isset($room->floor_id) ? Floor::find($room->floor_id) : null;
-            $building = ($floor && isset($floor->building_id)) ? Building::find($floor->building_id) : null;
+            if ($textoComparar !== '' && Str::contains($textoComparar, $aguja)) {
+                $floor = $room->floor_id ? Floor::find($room->floor_id) : null;
+                $building = $floor?->building_id ? Building::find($floor->building_id) : null;
 
-            $nombreEdificio = $this->valorNombre($building) ?? 'Edificio sin asignar';
-            $nombrePiso = $this->valorPiso($floor);
-            $horarios = $this->obtenerHorarios($room, 'room');
-            [$horarioTexto, $estado] = $this->formatearHorario($horarios);
+                $nombreEdificio = $building?->name ?? 'Edificio sin asignar';
+                $nombrePiso = $floor?->name ?? ($floor?->number !== null ? "Piso {$floor->number}" : 'Piso sin asignar');
+                $detalle = $room->textual_location ?: "{$nombreEdificio}, {$nombrePiso}";
 
-            $resultados->push([
-                'id' => $room->id,
-                'tipo_lugar' => 'room',
-                'nombre' => $this->valorNombre($room),
-                'detalle' => "{$nombreEdificio}, {$nombrePiso}",
-                'edificio_id' => $building?->id,
-                'piso_id' => $floor?->id,
-                'nodo_id' => $room->node_id ?? $building?->entrance_node_id ?? null,
-                'horario_texto' => $horarioTexto,
-                'estado_actual' => $estado,
-            ]);
+                $horarios = Schedule::where('room_id', $room->id)->get();
+                if ($horarios->isEmpty() && $building) {
+                    $horarios = Schedule::where('building_id', $building->id)->whereNull('room_id')->get();
+                }
+
+                [$horarioTexto, $estado] = $this->formatearHorario($horarios);
+
+                $resultados->push([
+                    'id' => $room->id,
+                    'tipo_lugar' => 'room',
+                    'nombre' => $room->name,
+                    'detalle' => $detalle,
+                    'edificio_id' => $building?->id,
+                    'piso_id' => $floor?->id,
+                    'nodo_id' => $room->node_id ?? $building?->entrance_node_id,
+                    'lat' => $building?->center_lat,
+                    'lng' => $building?->center_lng,
+                    'horario_texto' => $horarioTexto,
+                    'estado_actual' => $estado,
+                ]);
+            }
         }
 
-        // 2. Buscar en Buildings (edificios como Biblioteca, DICI)
-        $colNombreBuilding = $this->columnaNombre('buildings');
-        $buildings = Building::where($colNombreBuilding, 'LIKE', "%{$termino}%")->get();
+        // 2. Buscar en Buildings (edificios como DICI, Biblioteca, Aulario C)
+        foreach (Building::all() as $building) {
+            $textoComparar = Str::lower(Str::ascii(trim(
+                "{$building->name} {$building->code} {$building->search_text}"
+            )));
 
-        foreach ($buildings as $building) {
-            $horarios = $this->obtenerHorarios($building, 'building');
-            [$horarioTexto, $estado] = $this->formatearHorario($horarios);
+            if ($textoComparar !== '' && Str::contains($textoComparar, $aguja)) {
+                $horarios = Schedule::where('building_id', $building->id)->whereNull('room_id')->get();
+                [$horarioTexto, $estado] = $this->formatearHorario($horarios);
 
-            $resultados->push([
-                'id' => $building->id,
-                'tipo_lugar' => 'building',
-                'nombre' => $this->valorNombre($building),
-                'detalle' => 'Edificio del campus',
-                'edificio_id' => $building->id,
-                'piso_id' => null,
-                'nodo_id' => $building->entrance_node_id ?? null,
-                'horario_texto' => $horarioTexto,
-                'estado_actual' => $estado,
-            ]);
+                $resultados->push([
+                    'id' => $building->id,
+                    'tipo_lugar' => 'building',
+                    'nombre' => $building->name,
+                    'detalle' => 'Edificio del campus',
+                    'edificio_id' => $building->id,
+                    'piso_id' => null,
+                    'nodo_id' => $building->entrance_node_id,
+                    'lat' => $building->center_lat,
+                    'lng' => $building->center_lng,
+                    'horario_texto' => $horarioTexto,
+                    'estado_actual' => $estado,
+                ]);
+            }
         }
 
         return $resultados;
-    }
-
-    private function obtenerHorarios($modelo, string $tipo): Collection
-    {
-        if (method_exists($modelo, 'schedules')) {
-            return $modelo->schedules()->get();
-        }
-
-        $query = Schedule::query();
-        if (Schema::hasColumn('schedules', 'schedulable_id') && Schema::hasColumn('schedules', 'schedulable_type')) {
-            return $query->where('schedulable_id', $modelo->id)
-                ->where('schedulable_type', get_class($modelo))
-                ->get();
-        }
-
-        $fk = $tipo === 'room' ? 'room_id' : 'building_id';
-        if (Schema::hasColumn('schedules', $fk)) {
-            return $query->where($fk, $modelo->id)->get();
-        }
-
-        return collect();
     }
 
     private function formatearHorario(Collection $horarios): array
@@ -273,9 +267,9 @@ class AsistenteCampusService
         $bloquesTexto = [];
 
         foreach ($horarios as $h) {
-            $dia = (int) ($h->day_of_week ?? $h->dia_semana ?? $h->day ?? 0);
-            $inicio = $h->start_time ?? $h->hora_inicio ?? '00:00:00';
-            $fin = $h->end_time ?? $h->hora_fin ?? '00:00:00';
+            $dia = (int) $h->day_of_week;
+            $inicio = $h->start_time ?? '00:00:00';
+            $fin = $h->end_time ?? '00:00:00';
 
             $etiquetaDia = $diasNombres[$dia] ?? "Día {$dia}";
             $bloquesTexto[] = "{$etiquetaDia} " . substr($inicio, 0, 5) . '-' . substr($fin, 0, 5);
@@ -289,34 +283,6 @@ class AsistenteCampusService
             implode(', ', $bloquesTexto),
             $abiertoAhora ? 'Abierto' : 'Cerrado',
         ];
-    }
-
-    private function columnaNombre(string $tabla): string
-    {
-        return Schema::hasColumn($tabla, 'name') ? 'name' : 'nombre';
-    }
-
-    private function valorNombre($modelo): ?string
-    {
-        if (!$modelo) {
-            return null;
-        }
-        return $modelo->name ?? $modelo->nombre ?? null;
-    }
-
-    private function valorPiso($floor): string
-    {
-        if (!$floor) {
-            return 'Piso sin asignar';
-        }
-        if (isset($floor->name) || isset($floor->nombre)) {
-            return $floor->name ?? $floor->nombre;
-        }
-        if (isset($floor->number) || isset($floor->numero)) {
-            $num = $floor->number ?? $floor->numero;
-            return "Piso {$num}";
-        }
-        return "Piso #{$floor->id}";
     }
 
     private function construirConsultaDesambiguada(string $intencion, string $nombreExacto): string
