@@ -43,7 +43,7 @@ class PoligonoGeoJsonTest extends TestCase
 
     public function test_tolera_espacios_y_saltos_de_linea_alrededor(): void
     {
-        $this->assertCount(4, PoligonoGeoJson::desdeTexto("  \n" . json_encode($this->polygon()) . "\n "));
+        $this->assertCount(4, PoligonoGeoJson::desdeTexto("  \n".json_encode($this->polygon())."\n "));
     }
 
     public function test_ignora_los_huecos_y_usa_el_contorno_exterior(): void
@@ -102,6 +102,46 @@ class PoligonoGeoJsonTest extends TestCase
                 $this->assertStringContainsString('Vértice 1', $e->getMessage());
             }
         }
+    }
+
+    public function test_rechaza_un_anillo_exterior_que_no_cierra(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('debe cerrar repitiendo el primer vértice');
+
+        PoligonoGeoJson::desdeTexto(json_encode($this->polygon([
+            [-70.29, -18.48],
+            [-70.28, -18.48],
+            [-70.28, -18.47],
+            [-70.29, -18.47],
+        ])));
+    }
+
+    public function test_rechaza_un_contorno_que_se_cruza_a_si_mismo(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('no puede cruzarse a sí mismo');
+
+        PoligonoGeoJson::desdeTexto(json_encode($this->polygon([
+            [0, 0],
+            [2, 2],
+            [0, 2],
+            [1, 0],
+            [0, 0],
+        ])));
+    }
+
+    public function test_rechaza_poligonos_sin_area(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('debe encerrar un área');
+
+        PoligonoGeoJson::desdeTexto(json_encode($this->polygon([
+            [0, 0],
+            [1, 1],
+            [2, 2],
+            [0, 0],
+        ])));
     }
 
     public function test_atrapa_lat_y_lng_invertidas_con_los_limites_del_campus(): void
