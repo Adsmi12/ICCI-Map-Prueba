@@ -6,6 +6,7 @@ use App\Observers\GrafoObserver;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Punto del grafo peatonal EXTERIOR (esquina, cruce, hito, entrada de un edificio).
@@ -45,5 +46,10 @@ class Node extends Model
     public function edgesB(): HasMany
     {
         return $this->hasMany(Edge::class, 'node_b_id');
+    }
+
+    public function buildingEntrance(): HasOne
+    {
+        return $this->hasOne(Building::class, 'entrance_node_id');
     }
 }

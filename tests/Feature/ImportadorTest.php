@@ -97,4 +97,41 @@ class ImportadorTest extends TestCase
     {
         $this->assertSame(1, Artisan::call('campus:importar', ['--nodos' => '/no/existe.geojson']));
     }
+
+    public function test_reune_errores_de_referencias_cruzadas_antes_de_persistir(): void
+    {
+        $geojson = tempnam(sys_get_temp_dir(), 'nodos');
+        file_put_contents($geojson, json_encode([
+            'type' => 'FeatureCollection',
+            'features' => [[
+                'type' => 'Feature',
+                'properties' => ['code' => 'N50', 'entrance_of' => 'XYZ'],
+                'geometry' => ['type' => 'Point', 'coordinates' => [-70.2990, -18.4894]],
+            ]],
+        ]));
+
+        $csv = tempnam(sys_get_temp_dir(), 'tramos');
+        file_put_contents($csv, "desde,hasta,tipo,accesible\nN50,N99,vereda,1\n");
+
+        $this->assertSame(1, $this->importar($geojson, $csv));
+        $output = Artisan::output();
+        $this->assertStringContainsString("el edificio 'XYZ' no existe", $output);
+        $this->assertStringContainsString("el nodo 'N99' no existe", $output);
+        $this->assertSame(0, Node::where('code', 'N50')->count());
+        $this->assertSame(13, Edge::count());
+    }
+
+    public function test_reune_errores_de_sintaxis_geojson_y_csv(): void
+    {
+        $geojson = tempnam(sys_get_temp_dir(), 'nodos');
+        file_put_contents($geojson, '{"type":"FeatureCollection"');
+
+        $csv = tempnam(sys_get_temp_dir(), 'tramos');
+        file_put_contents($csv, "a,b,c,d\nN01,N02,vereda,1\n");
+
+        $this->assertSame(1, $this->importar($geojson, $csv));
+        $output = Artisan::output();
+        $this->assertStringContainsString('GeoJSON de nodos no es válido', $output);
+        $this->assertStringContainsString('El CSV debe comenzar con el encabezado', $output);
+    }
 }

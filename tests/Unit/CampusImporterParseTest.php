@@ -25,7 +25,7 @@ class CampusImporterParseTest extends TestCase
 
     public function test_lee_nodos_e_invierte_lnglat_a_latlng(): void
     {
-        $nodos = (new CampusImporter())->leerNodos($this->geojson([
+        $nodos = (new CampusImporter)->leerNodos($this->geojson([
             $this->punto('N01', -70.2990, -18.4894, ['name' => 'Entrada', 'reference' => true]),
             $this->punto('N04', -70.2986, -18.48925, ['entrance_of' => 'DICI', 'building' => 'ignorado', 'floor' => 2]),
         ]));
@@ -45,7 +45,7 @@ class CampusImporterParseTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('falta properties.code');
 
-        (new CampusImporter())->leerNodos($this->geojson([
+        (new CampusImporter)->leerNodos($this->geojson([
             ['type' => 'Feature', 'properties' => [], 'geometry' => ['type' => 'Point', 'coordinates' => [0, 0]]],
         ]));
     }
@@ -53,7 +53,7 @@ class CampusImporterParseTest extends TestCase
     public function test_informa_todos_los_errores_juntos(): void
     {
         try {
-            (new CampusImporter())->leerNodos($this->geojson([
+            (new CampusImporter)->leerNodos($this->geojson([
                 $this->punto('N01', -70.0, -18.0),
                 $this->punto('N01', -70.0, -18.0),                 // duplicado
                 $this->punto('N02', -18.0, -70.0 * 10),            // lat fuera de rango
@@ -70,7 +70,7 @@ class CampusImporterParseTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('debe ser un Point');
 
-        (new CampusImporter())->leerNodos($this->geojson([[
+        (new CampusImporter)->leerNodos($this->geojson([[
             'type' => 'Feature', 'properties' => ['code' => 'E1'],
             'geometry' => ['type' => 'Polygon', 'coordinates' => []],
         ]]));
@@ -78,7 +78,7 @@ class CampusImporterParseTest extends TestCase
 
     public function test_lee_tramos_del_csv(): void
     {
-        $tramos = (new CampusImporter())->leerTramos("desde,hasta,tipo,accesible\nN01,N02,vereda,1\nN06,N07,escalera,0\n\n");
+        $tramos = (new CampusImporter)->leerTramos("desde,hasta,tipo,accesible\nN01,N02,vereda,1\nN06,N07,escalera,0\n\n");
 
         $this->assertSame([
             ['desde' => 'N01', 'hasta' => 'N02', 'tipo' => 'vereda', 'accesible' => true],
@@ -88,23 +88,23 @@ class CampusImporterParseTest extends TestCase
 
     public function test_acepta_rampa_pero_ya_no_ascensor(): void
     {
-        $this->assertCount(1, (new CampusImporter())->leerTramos("desde,hasta,tipo,accesible\nN01,N02,rampa,1\n"));
+        $this->assertCount(1, (new CampusImporter)->leerTramos("desde,hasta,tipo,accesible\nN01,N02,rampa,1\n"));
 
         $this->expectException(InvalidArgumentException::class);
-        (new CampusImporter())->leerTramos("desde,hasta,tipo,accesible\nN01,N02,ascensor,1\n");
+        (new CampusImporter)->leerTramos("desde,hasta,tipo,accesible\nN01,N02,ascensor,1\n");
     }
 
     public function test_acepta_csv_con_bom_y_saltos_de_windows(): void
     {
         $csv = "\xEF\xBB\xBFdesde,hasta,tipo,accesible\r\nN01,N02,pasillo,true\r\n";
 
-        $this->assertCount(1, (new CampusImporter())->leerTramos($csv));
+        $this->assertCount(1, (new CampusImporter)->leerTramos($csv));
     }
 
     public function test_rechaza_tipo_invalido_y_encabezado_incorrecto(): void
     {
         try {
-            (new CampusImporter())->leerTramos("desde,hasta,tipo,accesible\nN01,N02,camino,1\nN01,N01,vereda,1\n");
+            (new CampusImporter)->leerTramos("desde,hasta,tipo,accesible\nN01,N02,camino,1\nN01,N01,vereda,1\n");
             $this->fail('Debió lanzar InvalidArgumentException');
         } catch (InvalidArgumentException $e) {
             $this->assertStringContainsString("tipo 'camino' inválido", $e->getMessage());
@@ -112,6 +112,24 @@ class CampusImporterParseTest extends TestCase
         }
 
         $this->expectException(InvalidArgumentException::class);
-        (new CampusImporter())->leerTramos("a,b,c,d\nN01,N02,vereda,1\n");
+        (new CampusImporter)->leerTramos("a,b,c,d\nN01,N02,vereda,1\n");
+    }
+
+    public function test_rechaza_geojson_malformado_y_tramos_duplicados(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        (new CampusImporter)->leerNodos('{"type":"FeatureCollection"');
+    }
+
+    public function test_informa_tramos_duplicados_en_ambos_sentidos(): void
+    {
+        try {
+            (new CampusImporter)->leerTramos(
+                "desde,hasta,tipo,accesible\nN01,N02,vereda,1\nN02,N01,rampa,1\n"
+            );
+            $this->fail('Debió lanzar InvalidArgumentException');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString("tramo 'N02-N01' está duplicado", $e->getMessage());
+        }
     }
 }

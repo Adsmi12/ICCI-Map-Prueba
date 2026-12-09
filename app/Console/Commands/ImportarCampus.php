@@ -21,18 +21,38 @@ class ImportarCampus extends Command
         $tramosArchivo = $this->ruta((string) $this->option('tramos'));
 
         foreach ([$nodosArchivo, $tramosArchivo] as $archivo) {
-            if (!is_file($archivo)) {
+            if (! is_file($archivo)) {
                 $this->error("No se encontró el archivo: $archivo");
 
                 return self::FAILURE;
             }
         }
 
+        $errores = [];
+        $nodos = null;
+        $tramos = null;
+
         try {
             $nodos = $importador->leerNodos(file_get_contents($nodosArchivo));
+        } catch (InvalidArgumentException $e) {
+            $errores[] = $e->getMessage();
+        }
+
+        try {
             $tramos = $importador->leerTramos(file_get_contents($tramosArchivo));
+        } catch (InvalidArgumentException $e) {
+            $errores[] = $e->getMessage();
+        }
+
+        if ($errores !== []) {
+            $this->error(implode("\n", $errores));
+
+            return self::FAILURE;
+        }
+
+        try {
             $resultado = $importador->importar($nodos, $tramos);
-        } catch (InvalidArgumentException | RuntimeException $e) {
+        } catch (RuntimeException|InvalidArgumentException $e) {
             $this->error($e->getMessage());
 
             return self::FAILURE;
